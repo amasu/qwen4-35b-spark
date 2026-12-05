@@ -1,0 +1,152 @@
+# Qwen4-35B-A3B on one DGX Spark (bbf4)
+
+Docker Compose deployment of **Qwen4-35B-A3B** (35B total / 3B active MoE,
+natively multimodal, 262K context) on the `aitopatom-bbf4` DGX Spark (GB10,
+121 GiB unified memory), served by vLLM with an OpenAI-compatible API.
+
+Replaces the Qwen3.8-27B serving role for the new-model line. The existing
+Qwen3.8 stack on `e38f` is untouched and remains the rollback path.
+
+## Pins (verified 2026-12-05)
+
+| Component | Pin |
+|---|---|
+| Image | `vllm/vllm-openai:qwen4-arm64-cu132@sha256:d835af2c76ac370346ada7d8e8e61152fbf0a401b03f7732be3039fb49951d67` |
+| vLLM | `0.1.dev26393+gf247de72b` (PyTorch 2.14.0+cu132, CUDA 13.2) |
+| Model | `RadixArk/Qwen4-35B-A3B-NVFP4` @ `7d83fac3c8f038eebf69d6373e332853fb5001a7` (~43 GiB) |
+| Hardware | GB10, SM121, aarch64, driver 580.x |
+
+## Why this recipe
+
+Surveyed the official vLLM recipe, the NVIDIA DGX Spark forum threads, and the
+day-one community repos before choosing. Summary:
+
+| Recipe | Shape | Single stream | Context | Quality evidence | Why not the base |
+|---|---|---:|---|---|---|
+| Official vLLM recipe (`recipes.vllm.ai`, image `vllm/vllm-openai:qwen4`) | FP8 checkpoint, no speedups | ~33 tok/s | 262K | minimal | 3x slower; no compose |
+| [prestonlogan NVFP4 v1.6.0](https://github.com/prestonlogan/Qwen4-35B-Single-DGX-Spark) | Compose, NVFP4 + patched DFlash2 | 103 tok/s | 262K | tool-eval 93/100 hardmode | base compose; drafter patch swapped out |
+| [prestonlogan FP8 v1.0.0](https://github.com/prestonlogan/Qwen4-35B-FP8-Single-DGX-Spark) | Compose, all-8-bit | 77 tok/s | 262K | tool-eval 93/100 hardmode | slower for the same measured quality |
+| [LowKey88 NVFP4](https://github.com/LowKey88/Qwen4-35B-A3B-NVFP4-DGX-Spark) | `docker run`, NVFP4 + native MTP | 66 tok/s | 256K | checkpoint card + smoke tests | not compose; its MTP settings adopted |
+| [tonyd2wild](https://github.com/tonyd2wild/Qwen4-35B-A3B-DGX-Spark) | FP8 + Engram RAM/SSD sweep | ~40–50 tok/s | 256K/1M | arithmetic/quality suite | FP8 base; Engram findings adopted |
+| [Forum HOWTO 391203](https://forums.developer.nvidia.com/t/howto-qwen4-35b-a3b-on-dgx-spark-with-nvfp4-kv-cache-1m-context-and-mtp-sm121a-workaround-for-vllm/391203) | NVFP4 KV + FlashInfer SM121a patch | — | 1M | — | kernel-registry patch on a pinned image; too fragile |
+
+**Selected:** RadixArk NVFP4 checkpoint + native MTP speculative decoding
+(2 tokens, FP8 draft LM head), on prestonlogan's compose scaffolding, BF16 KV.
+
+Reasoning, in priority order:
+
+1. **Accuracy first.** NVFP4 measured at parity with BF16/FP8 on the checkpoint
+   card (LiveCodeBench v6 78.5 vs 77.2; GPQA-D 86.0 vs 86.9) and on
+   tool-eval-bench hardmode (93/100 for both FP8 and NVFP4 builds, seed 42).
+2. **No unsupported binary patch.** Stock vLLM rejects the DFlash2 drafter;
+   the available recipe patches the pinned image at container start and its own
+   parity tests show output is no longer identical. Native MTP needs no patch.
+   (A forum comment also flags qwen4's stateful GDN path as a DFlash2 exactness
+   risk in vLLM.)
+3. **Fits the box.** 43 GiB checkpoint + BF16 KV at `gpu-memory-utilization
+   0.60` leaves host headroom on a 121 GiB unified-memory Spark. The 57 GiB FP8
+   checkpoint does not leave room for a full 262K KV pool at safe utilization.
+4. **Operable.** Docker Compose, pinned digest, healthcheck, warm kernel cache,
+   and a guarded start script — same shape as the other stacks in this fleet.
+
+## Quickstart
+
+```bash
+git clone https://github.com/amasu/qwen4-35b-bbf4.git
+cd qwen4-35b-bbf4
+cp .env.example .env          # already tuned for bbf4; edit only if needed
+./download.sh                 # ~43 GB, resumable, host-side hf CLI
+STOP_COMFY=1 ./start.sh       # stops ComfyUI, drops page cache, compose up --wait
+./tools/check.py              # 9 functional checks, exits non-zero on failure
+```
+
+First start ~5 min (weights load ~50 s, then FlashInfer JIT + CUDA graphs);
+later ~3.5 min with `KERNEL_CACHE`.
+
+Endpoint: `http://aitopatom-bbf4.local:8000/v1` (plain HTTP on the LAN per
+house convention; the container binds `0.0.0.0` via `network_mode: host`).
+
+```bash
+curl http://aitopatom-bbf4.local:8000/v1/chat/completions \
+  -H 'Content-Type: application/json' -d '{
+  "model": "qwen4-35b-a3b",
+  "messages": [{"role": "user", "content": "What is 17*23?"}],
+  "max_tokens": 256
+}'
+```
+
+Thinking is on by default (reasoning returns in `reasoning_content`). Disable
+with `chat_template_kwargs: {"enable_thinking": false}` or
+`reasoning_effort: "none"`. Accepted efforts: `none`, `low`, `high`, `xhigh`
+(`medium`/`max`/`minimal` return HTTP 400 in this image).
+
+## Settings
+
+All knobs live in `.env`. Notable ones:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GPU_MEMORY_UTILIZATION` | `0.60` | vLLM slice; `start.sh` refuses > 0.68 |
+| `MAX_MODEL_LEN` | `262144` | per-request context |
+| `MAX_NUM_SEQS` | `16` | concurrent sequences |
+| `ASYNC_DEPTH` | `3` | `--async-scheduling-depth` (+24% aggregate at 8 streams) |
+| `MTP_TOKENS` | `2` | native MTP draft tokens |
+| `KV_CACHE_DTYPE` | `auto` | BF16; NVFP4 KV needs CAKE kernels not built for SM121a |
+| `INDEXER_KV_DTYPE` | `bf16` | sparse-indexer KV cache |
+| `ENGRAM_DISK_OFFLOAD` | `true` | 20.5 GiB PLE table on host RAM with disk spill |
+| `MOE_BACKEND` | `marlin` | W4A16 experts |
+| `SPECULATIVE_CONFIG` | empty | empty = MTP default; `off` disables; JSON passes verbatim |
+| `TARGET_QUANTIZATION_CONFIG` | empty | empty = online NVFP4/FP8 defaults; `off` = stock weights |
+
+## GB10 memory safety
+
+The Spark shares 121 GiB between CPU and GPU. Loading the 43 GiB checkpoint
+fills page cache and can freeze the host while `MemAvailable` still looks fine.
+This repo therefore:
+
+- caps utilization at 0.60 by default and hard-refuses > 0.68;
+- runs a `MemAvailable` preflight (slice + 8 GiB headroom);
+- drops page cache before boot via a privileged busybox/alpine container
+  (no sudo on these hosts);
+- keeps the Engram table off the GPU;
+- warns when `comfy-flux2` is running — **stop it before serving**; ComfyUI holds
+  ~25 GiB resident even when idle (`STOP_COMFY=1 ./start.sh`). Restart it with
+  `docker start comfy-flux2` when the LLM is stopped.
+
+## Verification
+
+`./tools/check.py` exercises: model listing, thinking on/off (both switches),
+tool call, tool round trip, SSE streaming, image input, and a small speed probe.
+
+## Benchmarks
+
+`tool-eval-bench` (Mac client, seed 42, thinking ON, standard 69-scenario suite):
+
+| Run | Command | Score |
+|---|---|---|
+| qwen4-35b-bbf4 2026-12-05 | `tool-eval-bench run --model qwen4-35b-a3b --base-url http://aitopatom-bbf4.local:8000/v1 --backend vllm --seed 42 --label qwen4-35b-bbf4 --no-live` | _to be filled_ |
+
+Published reference points on the same class of hardware (not directly
+comparable across harness versions/protocols):
+
+- prestonlogan NVFP4 recipe: 93/100 overall (203/218), hardmode 73/80,
+  needle 20/20, seed 42, temperature 0.
+- prestonlogan FP8 recipe: 93/100 overall (202/218), hardmode 73/80.
+
+## Rollback
+
+- Stop: `./stop.sh` (weights and kernel caches untouched).
+- The Qwen3.8-27B production stack on `aitopatom-e38f` is independent and still
+  running; point clients back at `http://aitopatom-e38f.local:8000/v1`.
+- Qwen4 weights live at `/home/amasu/models/Qwen4-35B-A3B-NVFP4`; delete only
+  after sign-off.
+
+## Credits and licensing
+
+Recipe structure and several scripts are adapted from
+[prestonlogan/Qwen4-35B-Single-DGX-Spark](https://github.com/prestonlogan/Qwen4-35B-Single-DGX-Spark)
+(no license declared upstream — this internal repo credits it rather than
+relicensing its code). MTP settings and FP8 draft-head numbers from
+[LowKey88](https://github.com/LowKey88/Qwen4-35B-A3B-NVFP4-DGX-Spark) (MIT).
+Engram offload findings from [tonyd2wild](https://github.com/tonyd2wild/Qwen4-35B-A3B-DGX-Spark).
+Scripts original to this repo are MIT. Model weights: Apache-2.0.
