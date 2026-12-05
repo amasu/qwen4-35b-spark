@@ -176,6 +176,15 @@ Published reference points (different suite/protocol — not comparable):
 - Qwen3.8-27B (previous production baseline): 91/100, standard suite, seed 42
   — different model, shown only for fleet context.
 
+## Harness selection (omp vs Pi)
+
+A local bake-off on this endpoint (3 real repo tasks × 2 trials, temp 0,
+objective pass checks) put **Pi and omp at 6/6**, with Pi 2.2× faster wall-clock
+and 4.9× fewer prompt tokens (91.7K vs 449.2K). Details:
+[benchmarks/harness-bakeoff-2026-12-05.md](benchmarks/harness-bakeoff-2026-12-05.md).
+omp remains the incumbent with richer LSP/subagent tooling; Pi is the better
+default delegation target on cost, pending a multi-file/TypeScript task sample.
+
 ## Rollback
 
 - Stop: `./stop.sh` (weights and kernel caches untouched).
