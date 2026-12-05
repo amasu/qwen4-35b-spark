@@ -138,7 +138,13 @@ a single-Spark deployment; substitute your own host in the command.
 | Run | Score | Points | Notes |
 |---|---:|---:|---|
 | standard, `2026-12-05T19-31-36.245378Z_7c923cd4` | **96 / 100** | 132 / 138 | 0 fails, 6 partials; 428 s; deployability 87, responsiveness 67 (median turn 1.9 s) |
+| standard, repeat cell | **93 / 100** | — | same host, same seed; per-scenario flips in both directions |
+| standard, second Spark (cells 1/2) | **91 / 100**, **93 / 100** | — | portability check: identical repo and config, different host |
 | hardmode, `--hardmode` | **91 / 100** | — / 218 | 109-scenario suite; 6 fails, 6 partials; 844 s |
+
+The four standard cells span 91–96 across two Sparks with flips in both
+directions, so the spread is run-to-run variance on this model, not a
+host-specific effect. Scores are not comparable across suite shapes.
 
 Command:
 
