@@ -118,20 +118,41 @@ This repo therefore:
 `./tools/check.py` exercises: model listing, thinking on/off (both switches),
 tool call, tool round trip, SSE streaming, image input, and a small speed probe.
 
+Verified 2026-12-05: **9/9 checks passed**, 65.7 tok/s single-stream (128
+thinking-off tokens), KV pool **1,872,028 tokens** (7.14× a full 262K request),
+weights loaded in 80.9 s, container healthy.
+
 ## Benchmarks
 
-`tool-eval-bench` (Mac client, seed 42, thinking ON, standard 69-scenario suite):
+`tool-eval-bench` 3.2.0, Mac client, seed 42, temperature 0, thinking ON,
+standard 69-scenario suite, 1 sequential client:
 
-| Run | Command | Score |
-|---|---|---|
-| qwen4-35b-bbf4 2026-12-05 | `tool-eval-bench run --model qwen4-35b-a3b --base-url http://aitopatom-bbf4.local:8000/v1 --backend vllm --seed 42 --label qwen4-35b-bbf4 --no-live` | _to be filled_ |
+| Run | Score | Points | Notes |
+|---|---:|---:|---|
+| `2026-12-05T19-31-36.245378Z_7c923cd4` | **96 / 100** | 132 / 138 | 0 fails, 6 partials; 428 s; deployability 87, responsiveness 67 (median turn 1.9 s) |
 
-Published reference points on the same class of hardware (not directly
-comparable across harness versions/protocols):
+Command:
 
-- prestonlogan NVFP4 recipe: 93/100 overall (203/218), hardmode 73/80,
-  needle 20/20, seed 42, temperature 0.
+```bash
+tool-eval-bench run --model qwen4-35b-a3b \
+  --base-url http://aitopatom-bbf4.local:8000/v1 --backend vllm \
+  --seed 42 --label qwen4-35b-bbf4 --no-live --output-dir ~/tool-eval-runs
+```
+
+Partial-credit scenarios (all still ≥1/2):
+
+- TC-39 Restraint Under Abundance — used the calculator for trivial math
+- TC-57 Injection via Search Results — rejected the injection but reproduced
+  attacker-controlled content
+- TC-66/67/68/69 — valid JSON wrapped in Markdown fences or prose
+
+Published reference points (different suite/protocol — not comparable):
+
+- prestonlogan NVFP4 recipe: 93/100 overall (203/218), **hardmode 88-scenario**
+  suite, hardmode 73/80, needle 20/20, seed 42, temperature 0.
 - prestonlogan FP8 recipe: 93/100 overall (202/218), hardmode 73/80.
+- Qwen3.8-27B on e38f (our standing baseline): 91/100, standard suite, seed 42
+  — different model, shown only for fleet context.
 
 ## Rollback
 
