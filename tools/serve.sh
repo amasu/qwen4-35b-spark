@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Serve Qwen4-35B-A3B (NVFP4) on one DGX Spark bbf4 via `vllm serve`.
+# Serve Qwen4-35B-A3B (NVFP4) on an NVIDIA DGX Spark (GB10) via `vllm serve`.
 # Every knob comes from environment variables (see .env.example).
 #
 # Accuracy-first defaults (2026-12-05):

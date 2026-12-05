@@ -1,11 +1,15 @@
-# Qwen4-35B-A3B on one DGX Spark (bbf4)
+# Qwen4-35B-A3B on one NVIDIA DGX Spark (GB10)
 
 Docker Compose deployment of **Qwen4-35B-A3B** (35B total / 3B active MoE,
-natively multimodal, 262K context) on the `aitopatom-bbf4` DGX Spark (GB10,
-121 GiB unified memory), served by vLLM with an OpenAI-compatible API.
+natively multimodal, 262K context) on a single DGX Spark (GB10, ~121 GiB
+unified memory), served by vLLM with an OpenAI-compatible API.
 
-Replaces the Qwen3.8-27B serving role for the new-model line. The existing
-Qwen3.8 stack on `e38f` is untouched and remains the rollback path.
+Host-agnostic by design: no absolute host paths, no fixed hostname, and no
+assumption about which other containers run on the box. Paths derive from
+`$HOME`; optional co-tenants to stop are listed in `STOP_CONTAINERS`.
+
+Verified on `aitopatom-bbf4` on 2026-12-05. A previous model stack on another
+host can stay running as the rollback path.
 
 ## Pins (verified 2026-12-05)
 
@@ -54,20 +58,21 @@ Reasoning, in priority order:
 ```bash
 git clone https://github.com/amasu/qwen4-35b-bbf4.git
 cd qwen4-35b-bbf4
-cp .env.example .env          # already tuned for bbf4; edit only if needed
+cp .env.example .env          # defaults work on any Spark; edit only if needed
 ./download.sh                 # ~43 GB, resumable, host-side hf CLI
-STOP_COMFY=1 ./start.sh       # stops ComfyUI, drops page cache, compose up --wait
+./start.sh                    # drops page cache, compose up --wait
+# optional: STOP_CONTAINERS=<container> ./start.sh   # stop a resident GPU tenant first
 ./tools/check.py              # 9 functional checks, exits non-zero on failure
 ```
 
 First start ~5 min (weights load ~50 s, then FlashInfer JIT + CUDA graphs);
 later ~3.5 min with `KERNEL_CACHE`.
 
-Endpoint: `http://aitopatom-bbf4.local:8000/v1` (plain HTTP on the LAN per
-house convention; the container binds `0.0.0.0` via `network_mode: host`).
+Endpoint: `http://<spark-host>.local:8000/v1` (plain HTTP; the container binds
+`0.0.0.0` via `network_mode: host`).
 
 ```bash
-curl http://aitopatom-bbf4.local:8000/v1/chat/completions \
+curl http://<spark-host>.local:8000/v1/chat/completions \
   -H 'Content-Type: application/json' -d '{
   "model": "qwen4-35b-a3b",
   "messages": [{"role": "user", "content": "What is 17*23?"}],
@@ -97,6 +102,7 @@ All knobs live in `.env`. Notable ones:
 | `MOE_BACKEND` | `marlin` | W4A16 experts |
 | `SPECULATIVE_CONFIG` | empty | empty = MTP default; `off` disables; JSON passes verbatim |
 | `TARGET_QUANTIZATION_CONFIG` | empty | empty = online NVFP4/FP8 defaults; `off` = stock weights |
+| `STOP_CONTAINERS` | empty | space-separated containers to stop before start |
 
 ## GB10 memory safety
 
@@ -109,23 +115,25 @@ This repo therefore:
 - drops page cache before boot via a privileged busybox/alpine container
   (no sudo on these hosts);
 - keeps the Engram table off the GPU;
-- warns when `comfy-flux2` is running — **stop it before serving**; ComfyUI holds
-  ~25 GiB resident even when idle (`STOP_COMFY=1 ./start.sh`). Restart it with
-  `docker start comfy-flux2` when the LLM is stopped.
+- can stop other GPU tenants listed in `STOP_CONTAINERS` before start (e.g. a
+  ComfyUI container that keeps ~25 GiB resident when idle:
+  `STOP_CONTAINERS=<container> ./start.sh`). Restart them with `docker start`
+  when the LLM is stopped.
 
 ## Verification
 
 `./tools/check.py` exercises: model listing, thinking on/off (both switches),
 tool call, tool round trip, SSE streaming, image input, and a small speed probe.
 
-Verified 2026-12-05: **9/9 checks passed**, 65.7 tok/s single-stream (128
+Verified on bbf4, 2026-12-05: **9/9 checks passed**, 65.7 tok/s single-stream (128
 thinking-off tokens), KV pool **1,872,028 tokens** (7.14× a full 262K request),
 weights loaded in 80.9 s, container healthy.
 
 ## Benchmarks
 
 `tool-eval-bench` 3.2.0, Mac client, seed 42, temperature 0, thinking ON,
-standard 69-scenario suite, 1 sequential client:
+standard 69-scenario suite, 1 sequential client. Recorded cells below were run
+against the bbf4 deployment; substitute your own host in the command.
 
 | Run | Score | Points | Notes |
 |---|---:|---:|---|
@@ -136,8 +144,8 @@ Command:
 
 ```bash
 tool-eval-bench run --model qwen4-35b-a3b \
-  --base-url http://aitopatom-bbf4.local:8000/v1 --backend vllm \
-  --seed 42 --label qwen4-35b-bbf4 --no-live --output-dir ~/tool-eval-runs
+  --base-url http://<spark-host>.local:8000/v1 --backend vllm \
+  --seed 42 --label qwen4-35b --no-live --output-dir ~/tool-eval-runs
 ```
 
 Partial-credit scenarios (all still ≥1/2):
@@ -159,16 +167,16 @@ Published reference points (different suite/protocol — not comparable):
 - prestonlogan NVFP4 recipe: 93/100 overall (203/218), **hardmode 88-scenario**
   suite, hardmode 73/80, needle 20/20, seed 42, temperature 0.
 - prestonlogan FP8 recipe: 93/100 overall (202/218), hardmode 73/80.
-- Qwen3.8-27B on e38f (our standing baseline): 91/100, standard suite, seed 42
+- Qwen3.8-27B (previous production baseline): 91/100, standard suite, seed 42
   — different model, shown only for fleet context.
 
 ## Rollback
 
 - Stop: `./stop.sh` (weights and kernel caches untouched).
-- The Qwen3.8-27B production stack on `aitopatom-e38f` is independent and still
-  running; point clients back at `http://aitopatom-e38f.local:8000/v1`.
-- Qwen4 weights live at `/home/amasu/models/Qwen4-35B-A3B-NVFP4`; delete only
-  after sign-off.
+- Another host's existing model stack is independent; point clients back to
+  that endpoint as the fallback.
+- Qwen4 weights live at `$HOME/models/Qwen4-35B-A3B-NVFP4`; delete only after
+  sign-off.
 
 ## Credits and licensing
 

@@ -1,4 +1,4 @@
-name: qwen4-bbf4
+name: qwen4-35b
 
 services:
   vllm:
@@ -40,10 +40,10 @@ services:
       VLLM_MARLIN_USE_ATOMIC_ADD: ${VLLM_MARLIN_USE_ATOMIC_ADD:-1}
     volumes:
       - ./tools:/tools:ro
-      - ${MODEL_DIR:-/home/amasu/models/Qwen4-35B-A3B-NVFP4}:/models/Qwen4-35B-A3B-NVFP4:ro
-      - ${KERNEL_CACHE:-/home/amasu/.cache/qwen4-vllm}/vllm:/root/.cache/vllm
-      - ${KERNEL_CACHE:-/home/amasu/.cache/qwen4-vllm}/flashinfer:/root/.cache/flashinfer
-      - ${KERNEL_CACHE:-/home/amasu/.cache/qwen4-vllm}/triton:/root/.triton
+      - ${MODEL_DIR:-${HOME}/models/Qwen4-35B-A3B-NVFP4}:/models/Qwen4-35B-A3B-NVFP4:ro
+      - ${KERNEL_CACHE:-${HOME}/.cache/qwen4-vllm}/vllm:/root/.cache/vllm
+      - ${KERNEL_CACHE:-${HOME}/.cache/qwen4-vllm}/flashinfer:/root/.cache/flashinfer
+      - ${KERNEL_CACHE:-${HOME}/.cache/qwen4-vllm}/triton:/root/.triton
     healthcheck:
       test: ["CMD", "bash", "/tools/health.sh"]
       interval: 15s

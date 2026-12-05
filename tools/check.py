@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Functional checks for the Qwen4-35B-A3B vLLM server on bbf4.
+"""Functional checks for the Qwen4-35B-A3B vLLM server on a DGX Spark.
 
 Stdlib only. Usage: ./tools/check.py [--url http://127.0.0.1:8000] [--model qwen4-35b-a3b]
 Exits non-zero if any check fails.

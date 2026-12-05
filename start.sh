@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start the Qwen4-35B-A3B vLLM stack on bbf4.
+# Start the Qwen4-35B-A3B vLLM stack on a DGX Spark.
 # Includes GB10 unified-memory freeze protection and a ComfyUI coexistence guard.
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -28,16 +28,14 @@ if [ ! -f "$MODEL_DIR/config.json" ]; then
   exit 1
 fi
 
-# ComfyUI lives on this node and holds ~25 GiB resident even when idle.
-if docker ps --format '{{.Names}}' | grep -qx comfy-flux2; then
-  if [ "${STOP_COMFY:-0}" = "1" ]; then
-    echo "start.sh: stopping comfy-flux2 to free unified memory"
-    docker stop comfy-flux2 >/dev/null
-  else
-    echo "start.sh: WARNING comfy-flux2 is running (~25 GiB resident)." >&2
-    echo "          vLLM needs ~80 GiB; stop ComfyUI with STOP_COMFY=1 or docker stop comfy-flux2." >&2
+# Optional: stop other GPU tenants on this host before starting vLLM.
+# ComfyUI-style containers can keep tens of GiB resident even when idle.
+for c in ${STOP_CONTAINERS:-}; do
+  if docker ps --format '{{.Names}}' | grep -qx "$c"; then
+    echo "start.sh: stopping $c to free unified memory"
+    docker stop "$c" >/dev/null || echo "start.sh: failed to stop $c" >&2
   fi
-fi
+done
 
 # Memory preflight: MemAvailable must cover the GPU slice plus 8 GiB of host headroom.
 read -r _ TOT _ < <(grep '^MemTotal:' /proc/meminfo)
@@ -46,7 +44,7 @@ NEED_GIB=$(awk -v t="$TOT" -v u="$UTIL" 'BEGIN { printf "%d", (t/1048576)*u + 8 
 AVAIL_GIB=$((AVAIL / 1048576))
 if [ "$AVAIL_GIB" -lt "$NEED_GIB" ] && [ "${ALLOW_LOW_MEM:-0}" != "1" ]; then
   echo "start.sh: only ${AVAIL_GIB} GiB available, need ~${NEED_GIB} GiB at util=$UTIL." >&2
-  echo "          Stop the other model / ComfyUI, or set ALLOW_LOW_MEM=1 to try anyway." >&2
+  echo "          Stop the other model / GPU tenant, or set ALLOW_LOW_MEM=1 to try anyway." >&2
   exit 1
 fi
 echo "start.sh: memory ok (${AVAIL_GIB} GiB available, need ~${NEED_GIB} GiB)"
