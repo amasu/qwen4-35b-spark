@@ -37,7 +37,7 @@ Crowded-toolset points minus the matched control, on the 0 to 2 scale. A single 
 
 | Parameter | Value |
 |---|---|
-| **Label** | <code>qwen4-35b-bbf4</code> |
+| **Label** | <code>qwen4-35b</code> |
 | Backend | vllm |
 | Server | `http://***:8000/v1` |
 | Model (API) | `qwen4-35b-a3b` |
@@ -59,7 +59,7 @@ Crowded-toolset points minus the matched control, on the 0 to 2 scale. A single 
 | Engine | vLLM 0.1.dev26393+gf247de72b |
 | Max Model Length | 262,144 |
 | Quantization | NVFP4 |
-| Host | `Oussamas-Mac-mini.local` |
+| Host | `local bench client` |
 | Platform | `macOS-26.6.2-arm64-arm-64bit` |
 | Python | 3.12.13 |
 

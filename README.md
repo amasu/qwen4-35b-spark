@@ -8,7 +8,7 @@ Host-agnostic by design: no absolute host paths, no fixed hostname, and no
 assumption about which other containers run on the box. Paths derive from
 `$HOME`; optional co-tenants to stop are listed in `STOP_CONTAINERS`.
 
-Verified on `aitopatom-bbf4` on 2026-12-05. A previous model stack on another
+Verified on a DGX Spark on 2026-12-05. A previous model stack on another
 host can stay running as the rollback path.
 
 ## Pins (verified 2026-12-05)
@@ -56,8 +56,8 @@ Reasoning, in priority order:
 ## Quickstart
 
 ```bash
-git clone https://github.com/amasu/qwen4-35b-bbf4.git
-cd qwen4-35b-bbf4
+git clone https://github.com/amasu/qwen4-35b-spark.git
+cd qwen4-35b-spark
 cp .env.example .env          # defaults work on any Spark; edit only if needed
 ./download.sh                 # ~43 GB, resumable, host-side hf CLI
 ./start.sh                    # drops page cache, compose up --wait
@@ -115,8 +115,8 @@ This repo therefore:
 - drops page cache before boot via a privileged busybox/alpine container
   (no sudo on these hosts);
 - keeps the Engram table off the GPU;
-- can stop other GPU tenants listed in `STOP_CONTAINERS` before start (e.g. a
-  ComfyUI container that keeps ~25 GiB resident when idle:
+- can stop other GPU tenants listed in `STOP_CONTAINERS` before start (e.g.
+  another workload that keeps ~25 GiB resident when idle:
   `STOP_CONTAINERS=<container> ./start.sh`). Restart them with `docker start`
   when the LLM is stopped.
 
@@ -125,15 +125,15 @@ This repo therefore:
 `./tools/check.py` exercises: model listing, thinking on/off (both switches),
 tool call, tool round trip, SSE streaming, image input, and a small speed probe.
 
-Verified on bbf4, 2026-12-05: **9/9 checks passed**, 65.7 tok/s single-stream (128
+Verified 2026-12-05: **9/9 checks passed**, 65.7 tok/s single-stream (128
 thinking-off tokens), KV pool **1,872,028 tokens** (7.14× a full 262K request),
 weights loaded in 80.9 s, container healthy.
 
 ## Benchmarks
 
 `tool-eval-bench` 3.2.0, Mac client, seed 42, temperature 0, thinking ON,
-standard 69-scenario suite, 1 sequential client. Recorded cells below were run
-against the bbf4 deployment; substitute your own host in the command.
+standard 69-scenario suite, 1 sequential client. Recorded cells below are from
+a single-Spark deployment; substitute your own host in the command.
 
 | Run | Score | Points | Notes |
 |---|---:|---:|---|

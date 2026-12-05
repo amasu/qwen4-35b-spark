@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start the Qwen4-35B-A3B vLLM stack on a DGX Spark.
-# Includes GB10 unified-memory freeze protection and a ComfyUI coexistence guard.
+# Includes GB10 unified-memory freeze protection and an optional co-tenant guard.
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -29,7 +29,7 @@ if [ ! -f "$MODEL_DIR/config.json" ]; then
 fi
 
 # Optional: stop other GPU tenants on this host before starting vLLM.
-# ComfyUI-style containers can keep tens of GiB resident even when idle.
+# Other GPU workloads can keep tens of GiB resident even when idle.
 for c in ${STOP_CONTAINERS:-}; do
   if docker ps --format '{{.Names}}' | grep -qx "$c"; then
     echo "start.sh: stopping $c to free unified memory"
