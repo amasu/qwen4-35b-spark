@@ -182,8 +182,10 @@ A local bake-off on this endpoint (3 real repo tasks × 2 trials, temp 0,
 objective pass checks) put **Pi and omp at 6/6**, with Pi 2.2× faster wall-clock
 and 4.9× fewer prompt tokens (91.7K vs 449.2K). Details:
 [benchmarks/harness-bakeoff-2026-12-05.md](benchmarks/harness-bakeoff-2026-12-05.md).
-omp remains the incumbent with richer LSP/subagent tooling; Pi is the better
-default delegation target on cost, pending a multi-file/TypeScript task sample.
+
+**Decision (2026-12-05): omp stays the Hermes delegation harness.** Correctness
+parity plus omp's LSP/subagent tooling outweighs Pi's efficiency on this sample;
+Pi remains installed as a measured fallback for a TypeScript/multi-file check.
 
 ## Rollback
 

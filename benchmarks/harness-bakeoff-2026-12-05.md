@@ -46,9 +46,20 @@ and uses **4.9× fewer prompt tokens**; generated tokens are 3.1× lower. Under 
 decision gate (“match pass rate with materially lower tokens/time”), Pi wins this
 cell.
 
+## Decision (2026-12-05): keep omp
+
+Oussama chose to retain **omp** as the sole Hermes delegation harness. Rationale:
+correctness parity on all 12 cells, omp's LSP/DAP and subagent tooling is load-
+bearing for larger multi-file work, and a mid-stream migration buys little on a
+3-task Python sample. Pi's efficiency advantage is recorded above but not
+adopted; Pi stays installed as a measured fallback for a future TypeScript or
+multi-file sample.
+
 Caveats: three tasks in one Python repo, two trials, no multi-file/LSP-heavy
 task where omp's LSP and subagent tooling could pay off. Re-run on a TypeScript
 or multi-repo task before treating this as final.
 
-Artifacts: `~/.hermes/cache/scratch/bakeoff/` (per-cell `accept.json`, `agent.log`,
-`results.tsv`).
+Artifacts: `~/.hermes/cache/scratch/bakeoff/` — `results.tsv`, `driver.log`,
+`prompts/`, `accept.py` retained; per-cell run directories were pruned after the
+decision.
+
