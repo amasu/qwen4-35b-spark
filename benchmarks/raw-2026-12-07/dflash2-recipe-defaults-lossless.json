@@ -1,0 +1,82 @@
+{
+  "freeze_hashes": {},
+  "gate": "qwen4_lossless_v1",
+  "model": "Qwen4-35B-A3B",
+  "prompts": {
+    "code_off": {
+      "completion_tokens": 384,
+      "content": "# Longest Increasing Subsequence in O(n log n)\n\n## Approach\n\nThe key insight is to maintain an array `tails` where:\n- `tails[i]` = the **smallest possible tail** of an increasing subsequence of length `i+1`\n- For each new number, use **binary search** to find where it fits (replacing a larger tail or extending)\n\n## Implementation\n\n```python\nimport bisect\nfrom typing import List, Tuple\n\n\ndef longest_increasing_subsequence(nums: List[int]) -> Tuple[int, List[int]]:\n    \"\"\"\n    Compute the length and the actual longest increasing subsequence\n    in O(n log n) time.\n\n    Args:\n        nums: List of integers\n\n    Returns:\n        Tuple of (length of LIS, the LIS itself)\n    \"\"\"\n    if not nums:\n        return 0, []\n\n    # tails[i] = index in nums of the smallest tail of an increasing\n    #             subsequence of length i+1\n    tails = []          # stores indices into nums\n    # predecessor[i] = index of previous element in the LIS ending at i\n    predecessor = [-1] * len(nums)\n\n    for i, num in enumerate(nums):\n        # Binary search: find the leftmost position in `tails`\n        # where tails[pos] >= num (i.e., where num should be placed)\n        lo, hi = 0, len(tails)\n        while lo < hi:\n            mid = (lo + hi) // 2\n            if nums[tails[mid]] < num:\n                lo = mid + 1\n            else:\n                lo = mid\n\n        # Set predecessor\n        if lo > 0:\n            predecessor[i] = tails[lo - 1",
+      "finish_reason": "length",
+      "prompt_tokens": 42,
+      "reasoning": "",
+      "tool_calls": []
+    },
+    "code_on": {
+      "completion_tokens": 512,
+      "content": "",
+      "finish_reason": "length",
+      "prompt_tokens": 37,
+      "reasoning": "The user wants a Python function that merges overlapping half-open intervals [start, end). Let me write a clean, well-documented implementation.\n\nKey points about half-open intervals:\n- [a, b) and [c, d) overlap if a < d and c < b (strict inequalities, since touching endpoints like [1,2) and [2,3) do NOT overlap).\n- Sort by start, then merge.\n\nLet me write it:\n\n```python\nfrom typing import Iterable, List, Sequence, Tuple\n\ndef merge_intervals(intervals):\n    \"\"\"Merge overlapping half-open intervals [start, end).\"\"\"\n    # normalize to tuples, validate\n    normalized = []\n    for interval in intervals:\n        start, end = interval\n        if end < start:\n            raise ValueError(...)\n        normalized.append((start, end))\n    normalized.sort()\n    merged = []\n    for start, end in normalized:\n        if merged and start < merged[-1][1]:\n            # overlap: extend\n            if end > merged[-1][1]:\n                merged[-1] = (merged[-1][0], end)\n        else:\n            merged.append((start, end))\n    return merged\n```\n\nNote: since sorted by start, the previous end is the max end so far... Actually not necessarily \u2014 sorted by start then end; if a previous interval has larger end, e.g. (0, 10), (1, 2) \u2014 sorted gives (0,10), (1,2). merged[-1] = (0,10), start=1 < 10, end=2 not > 10, so we skip. Good.\n\nAlso mention edge cases: empty input, single element, touching intervals not merged, degenerate intervals [x, x) empty.\n\nAlso could provide a variant that merges touching intervals (i.e., [1,2) and [2,3) \u2192 [1,3)) as an option with a `merge_touching` flag.\n\nLet me also add tests/examples.\n\nI'll present the main function, explain the logic, complexity, and add examples plus optional variant.\n\nLet me write good code with type hints and docstring.\n\n```python\nfrom typing import Iterable, List, Tuple\n\nNumber = float  # or use TypeVar / SupportsFloat\n\ndef merge_intervals(intervals: Iterable[Tuple[float,",
+      "tool_calls": []
+    },
+    "image_color": {
+      "completion_tokens": 8,
+      "content": "left: Red, right: Blue",
+      "finish_reason": "stop",
+      "prompt_tokens": 303,
+      "reasoning": "",
+      "tool_calls": []
+    },
+    "prose_off": {
+      "completion_tokens": 204,
+      "content": "Tidal locking occurs when a celestial body's rotational period becomes synchronized with its orbital period around another body, causing one face to permanently point toward that body. This happens because gravitational forces create a slight bulge on the orbiting body, and the gravitational pull on this bulge exerts a torque that gradually slows the body's rotation until it matches its orbital period. The result is a stable state where the same side always faces the larger body\u2014most famously, why we only ever see one side of the Moon from Earth.\n\nThis phenomenon is extremely common throughout the solar system. Many moons of Jupiter and Saturn are tidally locked, and Mercury is in a 3:2 resonance with the Sun (rotating three times for every two orbits). Over time, Earth itself is slowly becoming tidally locked to the Moon, though this will take billions of years. Tidal locking represents the end state of tidal evolution, where energy dissipation within a body has drained away any excess rotational momentum relative to its orbit.",
+      "finish_reason": "stop",
+      "prompt_tokens": 32,
+      "reasoning": "",
+      "tool_calls": []
+    },
+    "prose_on": {
+      "completion_tokens": 512,
+      "content": "## Claim\nFor every $n$ there exist consecutive primes differing by more than $n$.\n\n## Proof\nFix $n \\ge 1$ and let $N = n+1$. Consider the $n$ consecutive integers\n$$N! + 2,\\; N! + 3,\\; \\dots,\\; N! + (N+1).$$\n\nFor each $k$ with $2 \\le k \\le N$, we have $k \\mid N!$, hence\n$$N! + k = k\\left(\\frac{N!}{k} + 1\\right),$$\nand since $1 < \\frac{N!}{k}+1 < N!+k$, this is a nontrivial factorization. So every one of these $n$ integers is composite.\n\nThus there is a run of at least $n$ consecutive composites, so some two consecutive primes differ by",
+      "finish_reason": "length",
+      "prompt_tokens": 36,
+      "reasoning": "The user wants a short proof that prime gaps can be arbitrarily large. Classic proof: consider (n+1)! + 2, ..., (n+1)! + (n+1), all composite since k | (n+1)! + k for 2 \u2264 k \u2264 n+1. So there's a gap of at least n between consecutive primes (actually at least n composite numbers in a row).\n\nLet me write it concisely.\n\nProof: Fix any n \u2265 1. Consider the n consecutive integers\n(N)! + 2, (N)! + 3, ..., (N)! + (N+1) where N = n+1.\nFor each k with 2 \u2264 k \u2264 N, k divides N! and hence divides N! + k, and 1 < N!+k < ... well need it to be composite: N! + k = k(N!/k + 1) with N!/k + 1 > 1, so it's composite. So we have N\u22121 = n consecutive composite integers, hence a gap of at least n+1 between consecutive primes. Since n arbitrary, gaps unbounded.\n\nAlso could mention Euclid-style. Keep it short. Maybe add a remark that this gives gaps \u2265 c\u00b7log p / log log p type bounds \u2014 actually the construction gives numbers of size ~n!, so it's not efficient; better constructions exist (primorials, or counting argument). But keep short.\n\nI'll give the proof plus a one-line remark.",
+      "tool_calls": []
+    },
+    "qsa_edge": {
+      "completion_tokens": 11,
+      "content": "ALPHA-7741-OMEGA",
+      "finish_reason": "stop",
+      "prompt_tokens": 3310,
+      "reasoning": "",
+      "tool_calls": []
+    },
+    "tool_call": {
+      "completion_tokens": 68,
+      "content": "",
+      "finish_reason": "tool_calls",
+      "prompt_tokens": 230,
+      "reasoning": "",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{\"title\": \"Q4 Architecture Review\", \"date\": \"2027-05-14\", \"attendees\": [\"Alice\", \"Bob\"]}",
+            "name": "schedule_meeting"
+          },
+          "id": "call_f97d6b2787364f56a7264d68",
+          "type": "function"
+        }
+      ]
+    },
+    "tool_roundtrip": {
+      "completion_tokens": 42,
+      "content": "I have scheduled the meeting titled \"Q4 Architecture Review\" for 2027-05-14 with Alice and Bob. The meeting ID is MTG-9082.",
+      "finish_reason": "stop",
+      "prompt_tokens": 328,
+      "reasoning": "",
+      "tool_calls": []
+    }
+  },
+  "timestamp_utc": "2026-12-07T09:38:27Z",
+  "url": "http://spark-a.local:8000"
+}

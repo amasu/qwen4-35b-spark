@@ -176,6 +176,17 @@ Published reference points (different suite/protocol — not comparable):
 - Qwen3.8-27B (previous production baseline): 91/100, standard suite, seed 42
   — different model, shown only for fleet context.
 
+### Speculative-decoding speed study (2026-12-07)
+
+[benchmarks/speed-2026-12-07.md](benchmarks/speed-2026-12-07.md) compares the
+default MTP=2 recipe against MTP=3, ngram speculation, and the DFlash2 overlay
+on one host with matched scheduler flags. DFlash2 reaches 94.97 / 126.89 /
+102.39 tok/s greedy (prose / code / image) but is not byte-exact: 6 of 8 greedy
+prompts differ from no-speculation on the same stack, and upstream reports the
+same effect. MTP=3 and ngram are slower than MTP=2. The default therefore stays
+MTP=2; DFlash2 is an explicit speed-over-exactness trade, not a recipe upgrade.
+Raw JSON evidence is in `benchmarks/raw-2026-12-07/`.
+
 ## Harness selection (omp vs Pi)
 
 A local bake-off on this endpoint (3 real repo tasks × 2 trials, temp 0,
