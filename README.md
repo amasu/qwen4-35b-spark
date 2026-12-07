@@ -199,8 +199,7 @@ Pi remains installed as a measured fallback for a TypeScript/multi-file check.
 
 Recipe structure and several scripts are adapted from
 [prestonlogan/Qwen4-35B-Single-DGX-Spark](https://github.com/prestonlogan/Qwen4-35B-Single-DGX-Spark)
-(no license declared upstream — this internal repo credits it rather than
-relicensing its code). MTP settings and FP8 draft-head numbers from
+(no license declared upstream — this repo credits it rather than relicensing its code; adapted portions stay under the upstream terms). MTP settings and FP8 draft-head numbers from
 [LowKey88](https://github.com/LowKey88/Qwen4-35B-A3B-NVFP4-DGX-Spark) (MIT).
 Engram offload findings from [tonyd2wild](https://github.com/tonyd2wild/Qwen4-35B-A3B-DGX-Spark).
-Scripts original to this repo are MIT. Model weights: Apache-2.0.
+Scripts original to this repo are MIT (see [LICENSE](LICENSE)). Model weights: Apache-2.0.
